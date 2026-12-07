@@ -1,46 +1,36 @@
-import React from "react";
+import { useEffect, useState } from 'react';
 
-//No solo devolverá los items de localStorage de nuestros todos, también devuelve el item que guardemos
-function useLocalStorage(itemName, initialValue) {
-  // Llamamos a local storage
-  const [error, setError] = React.useState(false);
-  const [loading, setLoading] = React.useState(true);
-  const [item, setItem] = React.useState(initialValue);
+export function useLocalStorage(itemName) {
+  const [state, setState] = useState({ item: [], loading: true, error: false });
 
-  React.useEffect(() => {
-    setTimeout(() => {
-      try {
-        const localStorageItem = localStorage.getItem(itemName);
-        let parsedItem;
-
-        //En el caso de que el usuario sea nuevo, se crea el primer array vacio, con todos por defecto
-        if (!localStorageItem) {
-          localStorage.setItem(itemName, JSON.stringify(initialValue));
-          parsedItem = initialValue;
-        } else {
-          parsedItem = JSON.parse(localStorageItem);
-        }
-
-        setItem(parsedItem);
-        setLoading(false);
-      } catch (error) {
-        setError(error);
-      }
-      //En el caso de que ek usuario NO SEA NUEVO
-    }, 1000);
-  });
-
-  const saveItem = (newItem) => {
+  useEffect(() => {
     try {
-      const stringifiedItem = JSON.stringify(newItem);
-      localStorage.setItem(itemName, stringifiedItem);
-      setItem(newItem);
-    } catch (error) {
-      setError(error);
+      const raw = localStorage.getItem(itemName);
+      const saved = raw === null ? [] : JSON.parse(raw);
+      if (!Array.isArray(saved) || saved.some((task) => typeof task?.text !== 'string')) {
+        throw new Error('Invalid task list');
+      }
+      const item = saved.map((task, index) => ({
+        id: task.id ?? `legacy-${index}`,
+        text: task.text,
+        completed: Boolean(task.completed),
+      }));
+      setState({ item, loading: false, error: false });
+    } catch {
+      setState({ item: [], loading: false, error: true });
     }
-  };
+  }, [itemName]);
 
-  return { item, saveItem, loading, error };
+  function saveItem(item) {
+    try {
+      localStorage.setItem(itemName, JSON.stringify(item));
+      setState({ item, loading: false, error: false });
+      return true;
+    } catch {
+      setState((previous) => ({ ...previous, error: true }));
+      return false;
+    }
+  }
+
+  return { ...state, saveItem };
 }
-
-export { useLocalStorage };
